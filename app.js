@@ -35,7 +35,7 @@ class App{
   this.st=s&&s.flocks?s:{flocks:this.def.flocks(),acks:{},limits:structuredClone(LIMITS),kits:{},eventAt:Date.now()};
   if(Date.now()-this.st.eventAt>20*HOUR)this.st.eventAt=Date.now(); /* keep the demo event current on a later visit */
   this.st.events=this.def.events;this.cache={};this.save()}
- save(){const{events,...s}=this.st;store.set('isense1:'+this.id,s);this.cache={}}
+ save(){const{events,sim,...s}=this.st;store.set('isense1:'+this.id,s);this.cache={}}
  /* ---------- data access ---------- */
  farm(id){return this.def.farms.find(f=>f.id===id)}
  fl(id){return this.st.flocks.find(f=>f.id===id)}
@@ -55,10 +55,10 @@ class App{
  /* hourly samples of a flock (plus the current moment), cached for the hour */
  hourly(f,k,m,from){
   const end=endOf(f),s=Math.max(startOf(f),from||0),key=[f.id,k.id,m,s,Math.floor(end/HOUR)].join();
-  if(this.cache[key])return this.cache[key];
+  if(this.cache[key])return this.live1(f,k,m,this.cache[key]);
   const a=[];for(let t=Math.ceil(s/HOUR)*HOUR;t<=end;t+=HOUR)a.push({t,v:this.at(f,k,m,t)});
-  if(!f.closedAt)a.push({t:end,v:this.at(f,k,m,end)});
-  return this.cache[key]=a}
+  this.cache[key]=a;return this.live1(f,k,m,a)}
+ live1(f,k,m,a){const t=Date.now();return f.closedAt?a:[...a,{t,v:this.at(f,k,m,t)}]} /* the newest point is never cached */
  alerts(f,all){
   const out=[],from=all?0:Math.floor((Date.now()-7*DAY)/HOUR)*HOUR,s0=startOf(f);
   for(const k of this.kits(f.farm)){
@@ -89,7 +89,7 @@ class App{
  more(){this.ui.all=!this.ui.all;this.draw()}
  ack(id){this.st.acks[id]=Date.now();this.save();this.draw();this.toast('Marked as seen',()=>{delete this.st.acks[id];this.save();this.draw()})}
  sheet(name,arg){this.back=document.activeElement&&document.activeElement.dataset.a;this.draft=null;this.ui.sheet=[name,arg];this.draw()}
- close(){this.ui.sheet=null;this.draft=null;this.draw();const b=this.back&&this.el.querySelector(`[data-a="${CSS.escape(this.back)}"]`);b&&b.focus()}
+ close(){if(this.ui.sheet&&this.ui.sheet[0]==='notify')return this.later();this.ui.sheet=null;this.draft=null;this.draw();const b=this.back&&this.el.querySelector(`[data-a="${CSS.escape(this.back)}"]`);b&&b.focus()}
  toast(msg,undo){clearTimeout(this.tt);this.undo=undo;this.msg=msg;this.drawToast();this.tt=setTimeout(()=>{this.msg=null;this.drawToast()},6000)}
  doUndo(){const u=this.undo;this.msg=null;this.drawToast();u&&u()}
  snap(msg,fn){const b=JSON.stringify(this.st.flocks),u={...this.ui,sheet:null};fn();this.save();this.ui.sheet=null;this.draw(true);this.toast(msg,()=>{this.st.flocks=JSON.parse(b);this.ui=u;this.save();this.draw(true)})}
@@ -129,7 +129,7 @@ class App{
   const L={};for(const m of MK){const a=+d[m+0],b=+d[m+1];if(!(a>0&&b>a))return this.fail(form,`${METRICS[m].name}: the second number must be higher than the first.`,m+0);L[m]=[a,b]}
   this.st.limits=L;this.save();this.close();this.toast('Limits saved')}
  resetLimits(){this.st.limits=structuredClone(LIMITS);this.save();this.close();this.toast('Default limits restored')}
- reset(){store.del('isense1:'+this.id);this.load();Object.assign(this.ui,{sheet:null,flock:null,hf:null,kit:'all',tab:'live',farm:this.multi?null:this.def.farms[0].id});this.draw(true);this.toast('Demo data reset')}
+ reset(){this.al=[];Sound.stop();store.del('isense1:'+this.id);this.load();Object.assign(this.ui,{sheet:null,flock:null,hf:null,kit:'all',tab:'live',farm:this.multi?null:this.def.farms[0].id});this.draw(true);this.toast('Demo data reset')}
  async copy(){
   const f=this.histFlock(),{rows}=this.table(f),t=rows.map(r=>r.map(c=>String(c.x??c).replace(/,/g,'')).join(',')).join('\n');
   try{await navigator.clipboard.writeText(`${this.farm(f.farm).name} ${f.name} ${METRICS[this.ui.hm].name} (${METRICS[this.ui.hm].unit})\n${t}`);this.toast('Table copied as CSV')}catch{this.toast('Copying was blocked by the browser')}}
@@ -146,6 +146,7 @@ class App{
   const s=this.el.querySelector('.scr');s.scrollTop=y;const c2=this.el.querySelector('.chips');if(c2){if(cx!=null)c2.scrollLeft=cx;else{const p=c2.querySelector('[aria-pressed=true]');if(p)c2.scrollLeft=p.offsetLeft-60}}
   this.charts();this.drawToast();
   if(keep)this.el.append(keep);else if(u.sheet)this.drawSheet();
+  if(this.al&&this.al.length)this.drawAlarm();
   if(k&&!u.sheet){const b=this.el.querySelector(`[data-a="${CSS.escape(k)}"]`);b&&b.focus({preventScroll:true})}
   this.sig=this.signature()}
  drawToast(){const w=this.el.querySelector('.tw');if(w)w.innerHTML=this.msg?`<div class="toast"><span>${esc(this.msg)}</span>${this.undo?'<button data-a="doUndo">Undo</button>':''}</div>`:''}
@@ -239,7 +240,7 @@ class App{
   <div class="chips" role="group" aria-label="Reading">${MK.map(k=>`<button data-a="setHM|${k}" aria-pressed="${k===m}"><span class="ic">${ic(METRICS[k].icon)}</span>${METRICS[k].name}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Time range">${[['24h',f.closedAt?'Last 24 h':'24 hours'],['7d',f.closedAt?'Last 7 days':'7 days'],['all','Whole flock']].map(([k,l])=>`<button data-a="setRange|${k}" aria-pressed="${u.range===k}">${l}</button>`).join('')}</div>
   <div class="panel">${this.pair?`<div class="seg" role="group" aria-label="Kit">${[['all','Both kits'],...this.kits(f.farm).map(k=>[k.id,k.name])].map(([k,l])=>`<button data-a="setKit|${k}" aria-pressed="${u.kit===k}">${esc(l)}</button>`).join('')}</div>`:''}
-  <div class="card">${N?`<div class="three"><div><p class="k">Average</p><p class="v">${nf(avg,M.dp)} <small>${M.unit}</small></p></div><div><p class="k">Low to high</p><p class="v" style="font-size:18px;line-height:26px">${nf(lo,M.dp)}–${nf(hi,M.dp)}</p></div><div><p class="k">Out of range</p><p class="v">${nf(out/N*100,0)}% <small>of time</small></p></div></div>`:''}
+  <div class="card">${N?`<div class="three"><div><p class="k">Average</p><p class="v">${nf(avg,M.dp)} <small>${M.unit}</small></p></div><div><p class="k">Low to high</p><p class="v" style="font-size:${m==='co2'?15:18}px;line-height:26px;white-space:nowrap">${nf(lo,M.dp)}–${nf(hi,M.dp)}</p></div><div><p class="k">Out of range</p><p class="v">${nf(out/N*100,0)}% <small>of time</small></p></div></div>`:''}
   <div class="chart" data-ch="line"></div>
   <div class="leg">${ks.length>1?ks.map(k=>`<span><i style="background:${k.c}"></i>${esc(k.name)}, ${esc(k.place.toLowerCase())}</span>`).join(''):''}${m==='temp'||m==='rh'?`<span><i class="bd"></i>${m==='temp'?'Target for bird age':'Target range'}</span>`:'<span><i class="da"></i>Limit</span>'}${u.range!=='24h'?`<span>Line is the ${u.range==='7d'?'3-hour':'daily'} average, shading is low to high</span>`:''}</div></div>
   ${rows.length>1?`<div class="card"><table><thead><tr>${rows[0].map(c=>`<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1,show).map(r=>`<tr>${r.map(c=>typeof c==='string'?`<td>${c}</td>`:`<td class="${c.o?'o':''}">${c.x}</td>`).join('')}</tr>`).join('')}</tbody></table>
@@ -311,7 +312,7 @@ App.prototype.alertsScreen=function(){
   return`<div class="farm"><div class="row"><span class="ic">${ic(x.off?'off':M.icon)}</span><h3 class="g">${x.off?`${esc(x.k.name)} is offline`:`${M.name} ${x.open?'is ':'was '}${x.hi?'high':'low'}`}</h3>${this.chip(x.off?3:x.lvl)}</div>
   <p class="k" style="margin-top:8px">${this.multi?esc(n.name)+', ':''}${esc(x.f.name)}${x.off?'':', '+esc(x.k.name)}. ${x.open?`Started ${fday(x.t0)} ${fhr(x.t0)}, ${dur(Date.now()-x.t0)} ago`:`${fday(x.t0)} ${fhr(x.t0)}, lasted ${dur(x.t1-x.t0+HOUR)}`}.</p>
   ${x.off?'':`<p class="k">${x.hi?'Highest':'Lowest'} <b style="color:var(--ink);font-weight:600">${nf(x.pk,M.dp)} ${M.unit}</b></p>`}
-  ${x.open?`<p style="margin-top:8px;font-size:15px">${x.off?'Check its power and signal. This part of the farm is not being measured.':ADVICE[x.m]||ADVICE[x.m+(x.hi?1:0)]}</p><div class="acts"><button class="btn q" data-a="${x.off?'go|kits':`hist|${x.m}|${x.f.id}|${x.k.id}`}">${x.off?'Open kits':'See chart'}</button>${seen?`<span class="btn" style="color:var(--mute)">${ic('ok')}Seen</span>`:`<button class="btn p" data-a="ack|${x.id}">Mark as seen</button>`}</div>`:''}</div>`}).join('')||`<div class="card empty" style="margin-top:8px"><span class="ic">${ic('ok')}</span><h3>${u.af==='open'?'Everything is in range':'No alerts have ended this week'}</h3></div>`}</div>`};
+  ${x.open?`<p style="margin-top:8px;font-size:15px">${x.off?'Check its power and signal. This part of the farm is not being measured.':ADVICE[x.m]||ADVICE[x.m+(x.hi?1:0)]}</p><div class="acts"><button class="btn q" data-a="${x.off?'go|kits':`hist|${x.m}|${x.f.id}|${x.k.id}`}">${x.off?'Open kits':'See chart'}</button>${seen?`<span class="btn" style="color:var(--mute)">${ic('ok')}Seen</span>`:`<button class="btn p" data-a="ack|${x.id}">Mark as seen</button>`}</div>`:''}</div>`}).join('')||`<div class="card empty" style="margin-top:8px"><span class="ic">${ic('ok')}</span><h3>${u.af==='open'?'Everything is in range':'No alerts have ended this week'}</h3></div>`}</div>${this.phonePanel()}`};
 App.prototype.kitsScreen=function(){
  const all=this.def.farms.flatMap(f=>this.kits(f.id)),on=all.filter(k=>!k.off).length;
  return`<h1 class="ttl">${on===all.length?(on>1?`All ${on} kits are online`:'Your kit is online'):`${on} of ${all.length} kits are online`}</h1><p class="sub">Each kit measures ammonia, CO₂, CO, temperature and humidity.</p>
@@ -319,23 +320,3 @@ App.prototype.kitsScreen=function(){
   <div class="three" style="margin-top:12px"><div><p class="k">Battery</p><p class="v" style="font-size:18px">${k.bat}%${k.bat<20?' <small class="s2">Low</small>':''}</p></div><div><p class="k">Signal</p><p class="v" style="font-size:18px">${k.sig}</p></div><div><p class="k">Last reading</p><p class="v" style="font-size:18px">${k.off?dur(Date.now()-this.st.eventAt+k.off*HOUR)+' ago':'Just now'}</p></div></div></div>`).join('')}</div>`}).join('')}
  <button class="btn q f" style="margin-top:16px" data-a="reset">Reset demo data</button>`};
 
-/* ---------- page: one phone per setup ---------- */
-{
- const hot=window.claude&&window.claude.hot,wide=matchMedia('(min-width:1290px)'),ids=Object.keys(SETUPS),pick=document.getElementById('pick'),stage=document.getElementById('stage');
- const start=(d={})=>{
-  const apps={},mk=id=>apps[id]||(apps[id]=new App(id,d&&d.apps&&d.apps[id]));
-  const byHash=()=>location.hash.slice(1);let cur=ids.includes(byHash())?byHash():(d&&d.cur)||(wide.matches?'all':'one'),vis=[];
-  const show=()=>{
-   if(cur==='all'&&!wide.matches)cur='one';
-   const o=ids.map(i=>[i,SETUPS[i].pick]);if(wide.matches)o.unshift(['all','All three']);
-   pick.innerHTML=o.map(([i,l])=>`<button data-p="${i}" aria-pressed="${i===cur}">${innerWidth<560?l.replace(' each',''):l}</button>`).join('');
-   vis=(cur==='all'?ids:[cur]).map(mk);stage.replaceChildren(...vis.map(a=>a.unit));vis.forEach(a=>a.draw())};
-  pick.onclick=e=>{const b=e.target.closest('[data-p]');if(b){cur=b.dataset.p;show();pick.querySelector(`[data-p=${cur}]`).focus()}};
-  wide.onchange=()=>{if(wide.matches)cur='all';show()};
-  addEventListener('hashchange',()=>{if(ids.includes(byHash())){cur=byHash();show()}});
-  let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;vis.forEach(a=>a.charts())}});
-  show();setInterval(()=>{if(!document.hidden)vis.forEach(a=>a.tick())},3000);
-  if(hot&&hot.snapshot)hot.snapshot(()=>({cur,apps:Object.fromEntries(Object.entries(apps).map(([i,a])=>{const f=a.el.querySelector('.sheet form');return[i,{ui:a.ui,draft:f?Object.fromEntries(new FormData(f)):null}]}))}));
-  window.isense=apps};
- hot&&hot.ready?hot.ready(start):start(hot&&hot.data||{});
-}

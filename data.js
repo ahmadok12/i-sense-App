@@ -45,6 +45,7 @@ function sample(kit,m,t,flock,st){
   const B=52*HOUR,k=Math.floor(t/B);
   if(hash(s+'x',k)<.17){const c=(k+.3+.4*hash(s+'y',k))*B,w=(2.5+3*hash(s+'z',k))*HOUR,q=Math.abs(t-c)/w;
    if(q<1)v+={nh3:8.5,co2:1300,co:7.5,temp:hash(s,k)>.4?2.9:-2.9,rh:12}[m]*Math.cos(q*Math.PI/2)**2}}
+ const z=st.sim;if(z&&z.kit===kit.id&&z.m===m&&z.flock===flock.id&&t>z.t0)v+=(z.to-v)*Math.min(1,(t-z.t0)/45e3); /* alarm test */
  return Math.max(0,v)}
 
 const startOf=f=>f.startAt||mid(f.placed);

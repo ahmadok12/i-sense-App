@@ -117,9 +117,15 @@ th:first-child,td:first-child{text-align:left}td.o{font-weight:600;color:var(--b
 .hint{font-size:14px;color:var(--mute);margin:6px 4px 0}
 .toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--ink);color:#fff;border-radius:24px;padding:4px 8px 4px 18px;display:flex;align-items:center;min-height:50px;z-index:6;font-size:15px}.toast span{flex:1}.toast button{height:42px;padding:0 12px;color:#ff9a66;font-weight:600}
 .note{font-size:14px;color:var(--mute);text-align:center;margin:18px 10px 0}
+.alarm{position:absolute;top:12px;left:12px;right:12px;z-index:8;background:var(--brown);color:#fff;border-radius:28px;padding:16px;box-shadow:0 0 0 100vmax #1a120c80;animation:d .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes d{from{transform:translateY(-60px);opacity:0}}
+.alarm h2{font-size:20px;line-height:1.2}.alarm .ic{background:#5a4131}.alarm .val{font-size:52px}.alarm .val small,.alarm .k{color:#d9c9bc}.alarm .at{margin-top:10px;font-size:16px}.alarm .acts{margin-top:14px}.alarm .btn{color:var(--ink)}.alarm .btn.p{color:#fff}.alarm .st{border-color:#fff}
+.log small{font-size:14px}.log{padding:6px 0}
+.log .btn{width:auto;height:44px;margin:0;color:var(--ink)}.log .btn.p{color:#fff}
+.log button.sw{width:56px;height:44px;margin:0;position:relative}.sw::before{content:"";position:absolute;inset:6px 0;border-radius:16px;background:#8b8785;transition:background .15s}.sw::after{content:"";position:absolute;top:9px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true]::before{background:var(--btn)}.sw[aria-checked=true]::after{transform:translateX(24px)}
 @media(max-width:560px){
  body{display:flex;flex-direction:column;background:var(--bg)}
- #top{padding:6px 8px;background:#cbcbcb}#top h1{display:none}#pick{width:100%}#pick button{flex:1;padding:0 4px;font-size:14px;height:44px}
- #stage{flex:1;min-height:0;padding:0}.unit{width:100%;height:100%}.unit>h2{display:none}.phone{height:100%;border-radius:0;box-shadow:none;margin:0}.bar{padding-top:12px}
+ #top{padding:max(6px,env(safe-area-inset-top)) 8px 6px;background:#cbcbcb}#top h1{display:none}#pick{width:100%}#pick button{flex:1;padding:0 4px;font-size:14px;height:44px}
+ #stage{flex:1;min-height:0;padding:0}.unit{width:100%;height:100%}.unit>h2{display:none}.phone{height:100%;border-radius:0;box-shadow:none;margin:0}.bar{padding-top:12px}.nav{bottom:max(14px,env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
