@@ -30,6 +30,14 @@ function bounds(m,age,L){
  return[-1e9,-1e9,l[0],l[1]]}
 function level(m,v,age,L){if(v==null)return 0;const b=bounds(m,age,L);return v<b[0]||v>b[3]?2:v<b[1]||v>b[2]?1:0}
 
+/* How close a reading is to trouble: 0 to 1 is good, 1 to 2 is watch, above 2 is act.
+   Negative means too low (temperature and humidity only). */
+function risk(m,v,age,L){
+ const b=bounds(m,age,L),two=b[0]>-1e8,mid=two?(b[1]+b[2])/2:0,d=v-mid,s=d<0?-1:1,w=s<0?mid-b[1]:b[2]-mid,a=s<0?mid-b[0]:b[3]-mid,x=Math.abs(d);
+ return s*(x<=w?x/(w||1):x<=a?1+(x-w)/((a-w)||1):2+(x-a)/((a-w)||1))}
+/* Kits send a reading every 10 seconds. */
+const EVERY=1e4;
+
 const hash=(s,n)=>{let h=2166136261^n;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);h^=h>>>13;h=Math.imul(h,1274126177);return((h^h>>>16)>>>0)/4294967296};
 const noise=(s,t,p)=>{const x=t/p,i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return(hash(s,i)*(1-u)+hash(s,i+1)*u)*2-1};
 
@@ -40,7 +48,7 @@ function sample(kit,m,t,flock,st){
  let v={nh3:2.4+.15*age+1.1*night+1.4*n+.5*b,co2:1650+15*age+320*night+300*n+110*b,co:2.6+3.6*Math.exp(-Math.max(age,0)/6)+.6*night+1.2*n,
   temp:target(age)-.4*night+.8*n+.3*b,rh:(age<3.5?65:59.5)+(age<3.5?.6:2.4)*night+4*n+.6*b}[m];
  const e=st.events.find(e=>e.kit===kit.id&&e.m===m&&e.flock===flock.id),es=e&&st.eventAt-e.h*HOUR;
- if(e&&t>es){const q=Math.min(1,(t-es)/(.7*e.h*HOUR));v+=(e.to-v)*(1-(1-q)**2)*.85+q*.05*(e.to-(m==='temp'?target(age):0))*noise(s+'e',t,.8*HOUR)}
+ if(e&&t>es){const q=Math.min(1,(t-es)/((e.over||.7*e.h)*HOUR));v+=(e.to-v)*(1-(1-q)**2)*.85+q*.05*(e.to-(m==='temp'?target(age):0))*noise(s+'e',t,.8*HOUR)}
  else if(t<st.eventAt-14*HOUR){ /* occasional past excursions */
   const B=52*HOUR,k=Math.floor(t/B);
   if(hash(s+'x',k)<.17){const c=(k+.3+.4*hash(s+'y',k))*B,w=(2.5+3*hash(s+'z',k))*HOUR,q=Math.abs(t-c)/w;
@@ -69,7 +77,7 @@ const SETUPS={
  one:{pick:'1 farm, 1 kit',label:'One farm',sub:'one kit',
   farms:[{id:'gv',name:'Green Valley Farm',kits:[{id:'KT-101',name:'Kit 1',place:'Centre',bat:86,sig:'Strong'}]}],
   flocks:()=>[mkFlock('f7','gv','Flock 7',24,12000),mkFlock('f6','gv','Flock 6',36,11800,{closed:38}),mkFlock('f5','gv','Flock 5',35,12000,{closed:88,breed:'Cobb 500'})],
-  events:[{kit:'KT-101',m:'nh3',flock:'f7',h:5,to:14.5}]},
+  events:[{kit:'KT-101',m:'nh3',flock:'f7',h:5,to:14.5},{kit:'KT-101',m:'co2',flock:'f7',h:1.5,over:4,to:3400}]},
  many:{pick:'4 farms, 1 kit each',label:'Several farms',sub:'one kit each',
   farms:[{id:'gv',name:'Green Valley Farm',kits:[{id:'KT-201',name:'Kit 1',place:'Centre',bat:91,sig:'Strong'}]},
    {id:'ht',name:'Hilltop Farm',kits:[{id:'KT-202',name:'Kit 2',place:'Centre',bat:64,sig:'Good'}]},

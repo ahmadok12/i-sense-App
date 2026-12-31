@@ -1,5 +1,5 @@
 /* Offline copy of the app, and taps on notifications. */
-const CACHE='isense-v2',FILES=['./','index.html','style.css','data.js','chart.js','app.js','alarm.js','start.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/badge-96.png'];
+const CACHE='isense-v3',FILES=['./','index.html','style.css','data.js','chart.js','app.js','alarm.js','start.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/badge-96.png'];
 addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>skipWaiting())));
 /* Other apps on the same github.io address have their own caches: clear only ours. */
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('isense-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>clients.claim())));

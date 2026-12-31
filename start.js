@@ -25,7 +25,8 @@
   if(new URLSearchParams(location.search).has('alerts'))vis.forEach(a=>{if(!a.ui.sheet)a.go('alerts')});
   Phone.start();vis.forEach(a=>a.check());
   /* The level check also runs while the app is in the background. */
-  setInterval(()=>vis.forEach(a=>{a.check();if(!document.hidden)a.tick()}),3000);
+  setInterval(()=>vis.forEach(a=>a.check()),3000);
+  setInterval(()=>{if(!document.hidden)vis.forEach(a=>a.ago())},1000);
   if(hot&&hot.snapshot)hot.snapshot(()=>({cur,apps:Object.fromEntries(Object.entries(apps).map(([i,a])=>{const f=a.el.querySelector('.sheet form');return[i,{ui:a.ui,draft:f?Object.fromEntries(new FormData(f)):null}]}))}));
   window.isense=apps};
  hot&&hot.ready?hot.ready(start):start(hot&&hot.data||{});

@@ -18,11 +18,22 @@ Open `index.html` in a browser, or serve the folder (`npx serve .`). There is no
 
 ## Screens
 
-- **Live**: farm overview, then five live readings per farm, with a 24-hour chart
-- **History**: any flock, past or active, over 24 hours, 7 days or the whole flock
+- **Live**: farm overview, then five live readings per farm, with a 24-hour chart (see below)
+- **History**: any flock, past or active, over 24 hours, 7 days or the whole flock, and next to the flock before it at the same bird age
 - **Flocks**: start, edit, close, reopen and delete flocks; log deaths and weights
 - **Alerts**: open and ended alerts with what to do, plus phone alert settings and a test that raises a level on demand
 - **Kits**: battery, signal and position; the button at the top right of the app sets alert limits
+
+### How a live reading is judged
+
+Each reading shows, in this order:
+
+1. The value and one word: **Good**, **Watch** or **Act now**. Only the limits decide this.
+2. A range bar with the good, watch and act zones and a marker for the reading. Each zone has a fixed width, so the bar is not a linear scale.
+3. The change over the last hour. If a limit is less than two hours away at that pace, it says when it would be reached.
+4. The usual level for this hour: the mean over the last three days of the same flock and kit. Temperature is compared with the target for the bird age instead, because the target falls every day.
+
+The reading closest to trouble comes first. With two kits, each reading comes from the worse kit, because an average can hide a problem at one end of the farm. A kit that stops sending is greyed out with the time of its last reading.
 
 ## Install and phone alerts
 

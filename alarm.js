@@ -83,6 +83,7 @@ Object.assign(App.prototype,{
  drawAlarm(){
   const old=this.el.querySelector('.alarm');if(old)old.remove();
   const a=(this.al||[])[0];if(!a)return;
+  const v=this.at(a.f,a.k,a.m,Date.now());if(v!=null)a.v=v;
   const M=METRICS[a.m],n=this.al.length-1,d=document.createElement('div');d.className='alarm';d.setAttribute('role','alertdialog');d.setAttribute('aria-label',a.title);
   d.innerHTML=`<div class="row"><span class="ic">${ic(M.icon)}</span><h2 class="g">${a.title}</h2>${a.l===.5?`<span class="st s1">${ic('up')}Rising</span>`:this.chip(a.l)}</div>
    <p class="val">${this.num(a.f.farm,a.k.id,a.m,a.v)}<small>${M.unit}</small></p><p class="k">${esc(a.where)}</p><p class="at">${a.tip}</p>
